@@ -1,7 +1,7 @@
 import type { Register, ThemeSetArgs } from 'claude-code'
 
 import { makeColors } from './make-colors.js'
-import { SCENE } from './scene.js'
+import { MOTION, SCENE } from './scene.js'
 
 // Moonlit grove: deep forest greens. A dark scene, so dark mode only.
 const { theme, problems } = makeColors({
@@ -65,10 +65,18 @@ export const register: Register = on => {
     if (e.surface !== 'desktop' && e.surface !== 'mobile') {
       return next(e)
     }
-    const { Svg } = $.ui.resolve(e)
-    // Drawn once as a plain image, as sharp as the app's own text; the scene's CSS moves it.
-    // Every animation steps on one shared clock of 4 ticks a second, so the picture is redrawn
-    // at most 4 times a second (smooth motion redraws the whole forest 60 times and the app freezes it).
-    return <Svg source={SCENE} alt="ASCII pine forest under an eclipse moon, with northern lights, lanterns and fireflies" />
+    const { Box, Svg } = $.ui.resolve(e)
+    // Two layers, each drawn as a plain image, as sharp as the app's own text.
+    // SCENE is the still forest (no animation, so it is drawn once). MOTION holds only what moves
+    // (aurora, birds, fireflies, lanterns, shooting stars, the moon's ring) and is laid over it,
+    // so each tick redraws a small picture instead of all 30,000 letters.
+    return (
+      <Box width="100%" height="100%">
+        <Svg source={SCENE} alt="ASCII pine forest under an eclipse moon, with lanterns" />
+        <Box position="absolute" top={0} left={0} right={0} bottom={0}>
+          <Svg source={MOTION} alt="Northern lights, birds, fireflies and shooting stars moving over the forest" />
+        </Box>
+      </Box>
+    )
   })
 }

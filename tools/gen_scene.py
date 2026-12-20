@@ -217,8 +217,8 @@ text{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;font-size
 @keyframes mglow{from{fill-opacity:.8}to{fill-opacity:1}}
 .aug{fill:url(#auc);animation:aur 26s steps(78) infinite alternate}
 .auv{fill:url(#auc2);animation:aurv 33s steps(99) infinite alternate-reverse}
-@keyframes aur{0%{transform:translateX(-24px);fill-opacity:.3}50%{fill-opacity:.55}100%{transform:translateX(30px);fill-opacity:.4}}
-@keyframes aurv{0%{transform:translateX(-24px);fill-opacity:.25}50%{fill-opacity:.45}100%{transform:translateX(30px);fill-opacity:.33}}
+@keyframes aur{0%{transform:translateX(-24px);fill-opacity:.45}50%{fill-opacity:.75}100%{transform:translateX(30px);fill-opacity:.55}}
+@keyframes aurv{0%{transform:translateX(-24px);fill-opacity:.35}50%{fill-opacity:.6}100%{transform:translateX(30px);fill-opacity:.45}}
 .aw1,.aw2,.swn,.swm{transform-box:fill-box;transform-origin:50% 100%}
 .aw1{animation:wig 8s steps(12) infinite alternate}
 .aw2{animation:wig 12s steps(18) infinite alternate-reverse}
@@ -367,6 +367,52 @@ out.append("</svg>")
 out.append("</svg>")
 
 svg = "".join(out)
-sys.stderr.write(f"scene length: {len(svg)}\n")
+
+# Two layers: the forest as a still picture (drawn once), and a small moving picture on top holding
+# only what animates. The app redraws a whole animated picture on every tick, so the 30,000 still
+# letters must not be in the moving one.
+import re as _re2
+MOVING = [
+    r'<g class="auv">(?:<g class="aw\d">.*?</g>)*</g>',
+    r'<g class="aug">(?:<g class="aw\d">.*?</g>)*</g>',
+    r'<g class="flock k\d">(?:<g transform="[^"]*">.*?</g>)*</g>',
+    r'<g transform="rotate[^"]*"><text class="shoot[^"]*"[^>]*>.*?</text></g>',
+    r'<circle class="lglow[^"]*"[^>]*/>',
+    r'<text class="lamp[^"]*"[^>]*>.*?</text>',
+    r'<text class="fly[^"]*"[^>]*>.*?</text>',
+    r'<g class="ring spin">.*?</g>',
+    r'<circle class="spin"[^>]*/>',
+]
+head_end = svg.index("</defs>", svg.index("<defs>")) + len("</defs>")
+moving = {"sky": [], "moon": [], "forest": []}
+def section_of(pos):
+    # which nested svg a match sits in, by the last nested opening before it
+    a = svg.rfind('preserveAspectRatio="xMaxYMin meet"', 0, pos)
+    b = svg.rfind('preserveAspectRatio="xMidYMax slice"', 0, pos)
+    c = svg.rfind('<svg width="100%" height="100%" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"', 0, pos)
+    best = max(a, b, c)
+    return "moon" if best == a else "forest" if best == b else "sky"
+spans = []
+for pat in MOVING:
+    for m in _re2.finditer(pat, svg, _re2.S):
+        spans.append((m.start(), m.end()))
+spans.sort()
+still = []
+last = 0
+for a0, b0 in spans:
+    moving[section_of(a0)].append(svg[a0:b0])
+    still.append(svg[last:a0])
+    last = b0
+still.append(svg[last:])
+still_svg = "".join(still).replace("</style>", "*{animation:none!important}\n</style>", 1)
+root_open = svg[:svg.index(">") + 1]
+style_defs = svg[svg.index("<style>"):svg.index("</style>") + 8] + "".join(_re2.findall(r"<defs>.*?</defs>", svg, _re2.S))
+nest = {"sky": "xMidYMid slice", "moon": "xMaxYMin meet", "forest": "xMidYMax slice"}
+moving_svg = root_open + style_defs + "".join(
+    f'<svg width="100%" height="100%" viewBox="0 0 {W} {H}" preserveAspectRatio="{nest[k]}">' + "".join(v) + "</svg>"
+    for k, v in moving.items() if v) + "</svg>"
+sys.stderr.write(f"still length: {len(still_svg)}, moving length: {len(moving_svg)}, moving pieces: {len(spans)}\n")
 sys.stdout.write("// Generated: moonlit ASCII grove (tiered pines in 3 depth layers, eclipse moon, northern lights, lanterns, fireflies).\n")
-sys.stdout.write("export const SCENE = " + json.dumps(svg) + "\n")
+sys.stdout.write("// SCENE is the still forest; MOTION holds only what moves, drawn over it.\n")
+sys.stdout.write("export const SCENE = " + json.dumps(still_svg) + "\n")
+sys.stdout.write("export const MOTION = " + json.dumps(moving_svg) + "\n")
