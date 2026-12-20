@@ -195,55 +195,56 @@ out = []
 out.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" preserveAspectRatio="xMidYMid slice">')
 out.append("""<style>
 text{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;font-size:7.5px}
-.star{fill:#a8c4b4;opacity:.45}
-.far{fill:#4f8f80;opacity:.42}
+.star{fill:#a8c4b4;fill-opacity:.45}
+.far{fill:#4f8f80;fill-opacity:.42}
 .mid{fill:url(#mid)}
 .near{fill:url(#near)}
 .ring{fill:#b4e2ff;font-size:8px}
-.b1{animation:breathe 9s steps(18) infinite alternate}
-.b2{animation:breathe 12s steps(24) infinite alternate-reverse}
-@keyframes breathe{from{opacity:.84}to{opacity:1}}
-.spin{transform-box:fill-box;transform-origin:50% 50%;animation:spin 240s steps(960) infinite}
-.lamp{fill:#ffc27a;font-size:11px;animation:shine 5s steps(20) infinite alternate}
-.lglow{animation:shine 5s steps(20) infinite alternate}
-.d1{animation-delay:-1.75s}
+.b1{animation:breathe 9s steps(54) infinite alternate}
+.b2{animation:breathe 12s steps(72) infinite alternate-reverse}
+@keyframes breathe{from{fill-opacity:.84}to{fill-opacity:1}}
+.spin{transform-box:fill-box;transform-origin:50% 50%;animation:spin 240s steps(1440) infinite}
+.lamp{fill:#ffc27a;font-size:11px;animation:shine 5s steps(30) infinite alternate}
+.lglow{animation:shine 5s steps(30) infinite alternate}
+.d1{animation-delay:-1.5s}
 .d2{animation-delay:-3.5s}
-.fly{fill:#eaf7a0;font-size:10px;opacity:.45;animation:drift 18s steps(18) infinite alternate,flicker 5s steps(20) infinite alternate}
-.v0{animation-duration:18s,5s;animation-timing-function:steps(18),steps(20);animation-delay:-4s,-1s}
-.v1{animation-duration:23s,6.5s;animation-timing-function:steps(23),steps(26);animation-delay:-11s,-3s}
-.v2{animation-duration:27s,7.5s;animation-timing-function:steps(27),steps(30);animation-delay:-7s,-5s}
-.v3{animation-duration:20s,5.75s;animation-timing-function:steps(20),steps(23);animation-delay:-15s,-2s}
-.mtex{fill:url(#mface);font-size:7px;font-weight:700;opacity:.95;animation:mglow 14s steps(14) infinite alternate}
-@keyframes mglow{from{opacity:.8}to{opacity:1}}
-.aug{fill:url(#auc);opacity:.6;animation:aur 26s steps(26) infinite alternate}
-.auv{fill:url(#auc2);opacity:.5;animation:aur 33s steps(33) infinite alternate-reverse}
-@keyframes aur{0%{transform:translateX(-24px);opacity:.5}50%{opacity:.9}100%{transform:translateX(30px);opacity:.65}}
+.fly{fill:#eaf7a0;font-size:10px;animation:drift 18s steps(108) infinite alternate,flicker 5s steps(30) infinite alternate}
+.v0{animation-duration:18s,5s;animation-timing-function:steps(108),steps(30);animation-delay:-4s,-1s}
+.v1{animation-duration:23s,6.5s;animation-timing-function:steps(138),steps(39);animation-delay:-11s,-3s}
+.v2{animation-duration:27s,7.5s;animation-timing-function:steps(162),steps(45);animation-delay:-7s,-5s}
+.v3{animation-duration:20s,5.5s;animation-timing-function:steps(120),steps(33);animation-delay:-15s,-2s}
+.mtex{fill:url(#mface);font-size:7px;font-weight:700;fill-opacity:.95;animation:mglow 14s steps(84) infinite alternate}
+@keyframes mglow{from{fill-opacity:.8}to{fill-opacity:1}}
+.aug{fill:url(#auc);animation:aur 26s steps(78) infinite alternate}
+.auv{fill:url(#auc2);animation:aurv 33s steps(99) infinite alternate-reverse}
+@keyframes aur{0%{transform:translateX(-24px);fill-opacity:.3}50%{fill-opacity:.55}100%{transform:translateX(30px);fill-opacity:.4}}
+@keyframes aurv{0%{transform:translateX(-24px);fill-opacity:.25}50%{fill-opacity:.45}100%{transform:translateX(30px);fill-opacity:.33}}
 .aw1,.aw2,.swn,.swm{transform-box:fill-box;transform-origin:50% 100%}
-.aw1{animation:wig 8s steps(4) infinite alternate}
-.aw2{animation:wig 12s steps(6) infinite alternate-reverse}
+.aw1{animation:wig 8s steps(12) infinite alternate}
+.aw2{animation:wig 12s steps(18) infinite alternate-reverse}
 @keyframes wig{0%{transform:translateX(-7px) skewX(-3deg)}25%{transform:translateX(-3px) skewX(-1deg) scaleY(1.02)}50%{transform:translateX(1px) skewX(0deg) scaleY(1.04)}75%{transform:translateX(5px) skewX(1.5deg) scaleY(1.02)}100%{transform:translateX(8px) skewX(3deg)}}
-.swn{animation:sway 16s steps(8) infinite alternate}
-.swm{animation:sway 20s steps(10) infinite alternate-reverse}
+.swn{animation:sway 16s steps(24) infinite alternate}
+.swm{animation:sway 20s steps(30) infinite alternate-reverse}
 @keyframes sway{0%{transform:skewX(-.3deg)}25%{transform:skewX(-.21deg)}50%{transform:skewX(0deg)}75%{transform:skewX(.21deg)}100%{transform:skewX(.3deg)}}
-.flock{fill:#a9c2b8;font-size:10px;opacity:.75}
-.k0{animation:fly 52s steps(104) infinite;animation-delay:-12s}
-.k1{animation:fly 68s steps(136) infinite;animation-delay:-40s}
+.flock{fill:#a9c2b8;fill-opacity:.75}
+.k0{animation:fly 52s steps(156) infinite;animation-delay:-12s}
+.k1{animation:fly 68s steps(204) infinite;animation-delay:-40s}
 @keyframes fly{0%{transform:translate(0,0)}50%{transform:translate(860px,-26px)}100%{transform:translate(1760px,8px)}}
-.wu{animation:flap 1.5s steps(1) infinite}
-.wd{opacity:0;animation:flap2 1.5s steps(1) infinite}
-.f1{animation-delay:-.75s}
-@keyframes flap{0%{opacity:1}50%{opacity:0}}
-@keyframes flap2{0%{opacity:0}50%{opacity:1}}
-.shoot{fill:#f2f8ff;font-size:9px;font-weight:700;opacity:0}
+.wu{animation:flap 1s steps(1) infinite}
+.wd{fill-opacity:0;animation:flap2 1s steps(1) infinite}
+.f1{animation-delay:-.5s}
+@keyframes flap{0%{fill-opacity:1}50%{fill-opacity:0}}
+@keyframes flap2{0%{fill-opacity:0}50%{fill-opacity:1}}
+.shoot{fill:#f2f8ff;font-size:9px;font-weight:700;fill-opacity:0}
 .s0{animation:sh0 19s infinite;animation-delay:-3s}
-@keyframes sh0{0%{opacity:0;transform:translateX(0);animation-timing-function:steps(1)}94.7368%{opacity:.95;transform:translateX(0);animation-timing-function:steps(3)}98.6842%{opacity:0;transform:translateX(280px);animation-timing-function:steps(1)}100%{opacity:0;transform:translateX(280px)}}
+@keyframes sh0{0%{fill-opacity:0;transform:translateX(0);animation-timing-function:steps(1)}94.73684%{fill-opacity:.95;transform:translateX(0);animation-timing-function:steps(4)}98.24561%{fill-opacity:0;transform:translateX(280px);animation-timing-function:steps(1)}100%{fill-opacity:0;transform:translateX(280px)}}
 .s1{animation:sh1 27s infinite;animation-delay:-14s}
-@keyframes sh1{0%{opacity:0;transform:translateX(0);animation-timing-function:steps(1)}96.2963%{opacity:.95;transform:translateX(0);animation-timing-function:steps(3)}99.0741%{opacity:0;transform:translateX(280px);animation-timing-function:steps(1)}100%{opacity:0;transform:translateX(280px)}}
+@keyframes sh1{0%{fill-opacity:0;transform:translateX(0);animation-timing-function:steps(1)}96.29630%{fill-opacity:.95;transform:translateX(0);animation-timing-function:steps(4)}98.76543%{fill-opacity:0;transform:translateX(280px);animation-timing-function:steps(1)}100%{fill-opacity:0;transform:translateX(280px)}}
 .s2{animation:sh2 33s infinite;animation-delay:-24s}
-@keyframes sh2{0%{opacity:0;transform:translateX(0);animation-timing-function:steps(1)}96.9697%{opacity:.95;transform:translateX(0);animation-timing-function:steps(3)}99.2424%{opacity:0;transform:translateX(280px);animation-timing-function:steps(1)}100%{opacity:0;transform:translateX(280px)}}
+@keyframes sh2{0%{fill-opacity:0;transform:translateX(0);animation-timing-function:steps(1)}96.96970%{fill-opacity:.95;transform:translateX(0);animation-timing-function:steps(4)}98.98990%{fill-opacity:0;transform:translateX(280px);animation-timing-function:steps(1)}100%{fill-opacity:0;transform:translateX(280px)}}
 @keyframes spin{to{transform:rotate(360deg)}}
-@keyframes shine{from{opacity:.5}to{opacity:.95}}
-@keyframes flicker{from{opacity:.12}to{opacity:.6}}
+@keyframes shine{from{fill-opacity:.5}to{fill-opacity:.95}}
+@keyframes flicker{from{fill-opacity:.12}to{fill-opacity:.6}}
 @keyframes drift{from{transform:translate(0,0)}to{transform:translate(32px,-38px)}}
 </style>""")
 out.append('<defs>'
