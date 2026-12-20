@@ -42,8 +42,8 @@ def put(L, r, c, ch):
 
 TOPS = {L: {} for L in LAYERS}      # (r, c) -> tree number, for the top rows that sway
 import os
-# mid-tree sway (MID_SWAY=1) runs past the length limit, so only the near trees sway
-TOP_ROWS = {"far": 0, "mid": 3 if os.environ.get("MID_SWAY", "0") == "1" else 0, "near": 8}
+# treetop sway is off: set the row counts above 0 to bring it back (it adds text pieces, so weigh it)
+TOP_ROWS = {"far": 0, "mid": 3 if os.environ.get("MID_SWAY", "0") == "1" else 0, "near": 0}
 TREES = [0]
 
 def pine(L, cx, base_r, hp, w, lit=0.0, trunk=4, sparse=0.0):
@@ -307,13 +307,13 @@ CSS = """text{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;
 @keyframes shine{from{fill-opacity:.5}to{fill-opacity:.95}}
 .d1{animation-delay:-1.5s}
 .d2{animation-delay:-3.5s}
-.fly{fill:#eaf7a0;font-size:10px;animation:drift 18s steps(36) infinite alternate,flicker 5s steps(10) infinite alternate}
-.v1{animation-duration:23s,6.5s;animation-timing-function:steps(46),steps(13);animation-delay:-11s,-3s}
-.v2{animation-duration:27s,7.5s;animation-timing-function:steps(54),steps(15);animation-delay:-7s,-5s}
-.v3{animation-duration:20s,5.5s;animation-timing-function:steps(40),steps(11);animation-delay:-15s,-2s}
+.fly{fill:#eaf7a0;font-size:10px;animation:drift 12s steps(24) infinite,flicker 5s steps(10) infinite alternate}
+.v1{animation-duration:14s,6.5s;animation-timing-function:steps(28),steps(13);animation-delay:-11s,-3s}
+.v2{animation-duration:16s,7.5s;animation-timing-function:steps(32),steps(15);animation-delay:-7s,-5s}
+.v3{animation-duration:10s,5.5s;animation-timing-function:steps(20),steps(11);animation-delay:-15s,-2s}
 .v0{animation-delay:-4s,-1s}
 @keyframes flicker{from{fill-opacity:.12}to{fill-opacity:.6}}
-@keyframes drift{from{transform:translate(0,0)}to{transform:translate(32px,-38px)}}
+@keyframes drift{0%{transform:translate(0,0)}25%{transform:translate(38px,-22px)}50%{transform:translate(70px,6px)}75%{transform:translate(30px,34px)}100%{transform:translate(0,0)}}
 .shoot{fill:#f2f8ff;font-size:9px;font-weight:700;fill-opacity:0}
 """
 # shooting stars: dark until the streak, which crosses in 4 hops of one tick each, then gone
