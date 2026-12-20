@@ -69,6 +69,6 @@ export const register: Register = on => {
     // One plain Svg, as sharp as the app's own text. The app plays motion only for a backdrop that is a
     // single Svg (two stacked Svgs are drawn still), and holds it still for good when one draw of it takes
     // over about 6 ms. SCENE is built to draw in about half that (tools/weigh_scene.py measures it).
-    return <Svg source={SCENE} alt="ASCII pine forest under an eclipse moon, with northern lights, birds, lanterns and fireflies" />
+    return <Svg source={SCENE} alt="ASCII pine forest under an eclipse moon, with northern lights, lanterns and fireflies" />
   })
 }
