@@ -269,8 +269,8 @@ def drop_specks(cells, least):
 NEAR = banded([(0, "#8fcf9f"), (0.5, "#4f8f63"), (1, "#1f4732")], 200, 1000, 24)
 MID = banded([(0, "#6fae86"), (1, "#2c5a40")], 450, 1000, 16)
 FAR = lambda r: "#2a4d43"       # the old #4f8f80 at 42% over the night sky, as one solid color
-AUV = banded([(0, "#ff3b4f"), (0.2, "#ff5a8a"), (0.4, "#f060d0"), (0.6, "#b070ff"), (0.8, "#6f80ff"), (1, "#4fa8ff")], 50, 350, 16)
-AUG = banded([(0, "#ff4a3d"), (0.15, "#ff6a6a"), (0.3, "#ff7ab8"), (0.5, "#e06ae8"), (0.7, "#9a76ff"), (0.85, "#5f8cff"), (1, "#4fc0ff")], 120, 450, 16)
+AUV = banded([(0, "#ff2a55"), (0.25, "#ff3d8b"), (0.5, "#e848d8"), (0.75, "#9a5cff"), (1, "#5c7cff")], 50, 350, 16)
+AUG = banded([(0, "#ff3344"), (0.2, "#ff2a6a"), (0.4, "#ff4fa0"), (0.6, "#ff6ad0"), (0.75, "#c060ff"), (0.9, "#7a70ff"), (1, "#5f8cff")], 120, 450, 16)
 
 CSS = """text{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;font-size:7.5px}
 .ring{fill:#b4e2ff;font-size:8px}
@@ -280,8 +280,8 @@ CSS = """text{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;
 @keyframes mglow{from{fill-opacity:.8}to{fill-opacity:1}}
 .au1{animation:au1 12s steps(24) infinite alternate}
 .au2{animation:au2 15s steps(30) infinite alternate-reverse}
-@keyframes au1{from{fill-opacity:.6}to{fill-opacity:.95}}
-@keyframes au2{from{fill-opacity:.5}to{fill-opacity:.85}}
+@keyframes au1{from{fill-opacity:.75}to{fill-opacity:1}}
+@keyframes au2{from{fill-opacity:.65}to{fill-opacity:.95}}
 .r0,.r1,.r2,.r3,.r4,.r5{animation:hop 8s step-end infinite}
 .r1{animation-duration:9.5s;animation-delay:-2.25s}
 .r2{animation-duration:7s;animation-delay:-4.5s}
@@ -414,7 +414,7 @@ out.append("</svg>")
 out.append(f'<svg width="100%" height="100%" viewBox="0 0 {W} {H}" preserveAspectRatio="xMidYMax slice">')
 # northern lights: rows of streak letters; each row hops a letter left or right on its own clock,
 # the two curtains breathe brighter and dimmer, and a few letters flash on like sparks
-SPARK = ["#ff5a5a", "#ff9a6a", "#ffd27a", "#ff8fd0", "#d9a0ff", "#9fb4ff", "#8fd8ff"]
+SPARK = ["#ff3355", "#ff5a7a", "#ff2a8a", "#ffd27a", "#ff8fd0", "#d070ff", "#9fb4ff"]
 hop = lambda r: f"r{(r * 7 + r // 3) % 6}"
 out.append('<g class="au2">' + rows_out(close_gaps(au_v, 3), AUV, 30, hop) + '</g>')
 out.append('<g class="au1">' + rows_out(close_gaps(au_g, 3), AUG, 30, hop) + '</g>')
@@ -454,7 +454,7 @@ for _ in range(40):
     x, y = random.randint(60, W - 60), random.randint(int(H * 0.4), H - 60)
     d1, d2 = random.uniform(16, 28), random.uniform(4.5, 8)
     ch = random.choice(["*", "+", "."])
-    if _ < 32:
+    if _ < 36:
         out.append(f'<text class="fly v{_ % 4}" x="{x}" y="{y}">{ch}</text>')
         FRAGS[0] += 1
 out.append("</svg>")
