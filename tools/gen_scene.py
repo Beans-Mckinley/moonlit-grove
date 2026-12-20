@@ -199,8 +199,6 @@ text{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;font-size
 .far{fill:#4f8f80;opacity:.42}
 .mid{fill:url(#mid)}
 .near{fill:url(#near)}
-.b1{animation:breathe 9s ease-in-out infinite alternate}
-.b2{animation:breathe 12s ease-in-out infinite alternate-reverse}
 .ring{fill:#b4e2ff;font-size:8px}
 .spin{transform-box:fill-box;transform-origin:50% 50%;animation:spin 240s linear infinite}
 .lamp{fill:#ffc27a;font-size:11px;animation:shine 5s ease-in-out infinite alternate}
@@ -214,14 +212,14 @@ text{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;font-size
 .v3{animation-duration:20s,5.8s;animation-delay:-15s,-2s}
 .mtex{fill:url(#mface);font-size:7px;font-weight:700;opacity:.95;animation:mglow 14s ease-in-out infinite alternate}
 @keyframes mglow{from{opacity:.8}to{opacity:1}}
-.aug{fill:url(#auc);opacity:.5;animation:aur 26s ease-in-out infinite alternate}
+.aug{fill:url(#auc);opacity:.6;animation:aur 26s steps(10) infinite alternate}
 .aw1,.aw2,.swn,.swm{transform-box:fill-box;transform-origin:50% 100%}
-.aw1{animation:wig 7s ease-in-out infinite alternate}
-.aw2{animation:wig 9s ease-in-out infinite alternate-reverse}
-@keyframes wig{0%{transform:translateX(-7px) skewX(-3deg)}50%{transform:translateX(4px) skewX(1deg) scaleY(1.04)}100%{transform:translateX(8px) skewX(3deg)}}
-.swn{animation:sway 16s ease-in-out infinite alternate}
-.swm{animation:sway 21s ease-in-out infinite alternate-reverse}
-@keyframes sway{from{transform:skewX(-.3deg)}to{transform:skewX(.3deg)}}
+.aw1{animation:wig 7s steps(5) infinite alternate}
+.aw2{animation:wig 9s steps(5) infinite alternate-reverse}
+@keyframes wig{0%{transform:translateX(-7px) skewX(-3deg)}25%{transform:translateX(-3px) skewX(-1deg) scaleY(1.02)}50%{transform:translateX(1px) skewX(0deg) scaleY(1.04)}75%{transform:translateX(5px) skewX(1.5deg) scaleY(1.02)}100%{transform:translateX(8px) skewX(3deg)}}
+.swn{animation:sway 16s steps(6) infinite alternate}
+.swm{animation:sway 21s steps(6) infinite alternate-reverse}
+@keyframes sway{0%{transform:skewX(-.3deg)}25%{transform:skewX(-.21deg)}50%{transform:skewX(0deg)}75%{transform:skewX(.21deg)}100%{transform:skewX(.3deg)}}
 .flock{fill:#a9c2b8;font-size:10px;opacity:.75;animation:fly linear infinite}
 .k0{animation-duration:52s;animation-delay:-12s}
 .k1{animation-duration:68s;animation-delay:-40s}
@@ -231,7 +229,7 @@ text{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;font-size
 .f1{animation-delay:-.6s}
 @keyframes flap{0%{opacity:1}50%{opacity:0}}
 @keyframes flap2{0%{opacity:0}50%{opacity:1}}
-.auv{fill:url(#auc2);opacity:.4;animation:aur 33s ease-in-out infinite alternate-reverse}
+.auv{fill:url(#auc2);opacity:.5;animation:aur 33s steps(10) infinite alternate-reverse}
 .a2{animation-duration:31s;animation-direction:alternate-reverse}
 .a3{animation-duration:38s}
 @keyframes aur{0%{transform:translateX(-24px);opacity:.5}50%{opacity:.9}100%{transform:translateX(30px);opacity:.65}}
