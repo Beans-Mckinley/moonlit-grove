@@ -1,110 +1,144 @@
-// Moonlit grove, live: the still forest picture, gently moved on the GPU.
-// The picture pass only bends the scene (pine sway, aurora ripple), so it stays cheap and sharp.
-// Birds, fireflies and the shooting star are small points drawn on top, costing only where they are.
+// Moonlit grove, live: the still ASCII forest, moved on the GPU a row of letters at a time.
+// Rows slide on their own (pines lean in a soft breeze, aurora rows ripple against each other) and
+// each letter twinkles on its own. Birds, fireflies and the shooting star are drawn as chunky
+// bitmap letters that hop in small steps, to keep the clunky ASCII feel.
 // Under Reduce Motion, or where shaders don't play, the still Svg shows instead.
 import {
-  clamp, exp, floor, fract, length, max, min, picture, px, scene, shader, shapes, sin, size, smoothstep, still, time, vec2, vec4,
+  clamp, floor, fract, length, max, min, mod, picture, px, scene, shader, shapes, signed, sin, size, smoothstep, still, table, time, vec2, vec3, vec4, int,
 } from 'claude-code/shader'
 
 const hash = (x: number, y: number) => fract(sin(x * 127.1 + y * 311.7) * 43758.5453)
 
-// A spot in points as the -1..1 place a shape wants.
-const place = (x: number, y: number) => vec4((x / size.x) * 2 - 1, (y / size.y) * 2 - 1, 0, 1)
+// The scene's text grid, in its own units (tools/gen_scene.py: FS, LH, CW).
+const LH = 8.3
+const CW = 4.5
 
-// Distance from p to the segment a..b.
-const seg = (p: vec2, a: vec2, b: vec2) => {
-  const ab = vec2(b - a)
-  const t = clamp(((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / max(ab.x * ab.x + ab.y * ab.y, 0.0001), 0, 1)
-  return length(vec2(p - a - ab * t))
+// 5x7 bitmap letters, one int per row, the top row first: v, -, *, +, ., :
+const FONT = table([
+  0, 0, 17, 17, 10, 10, 4,
+  0, 0, 0, 31, 0, 0, 0,
+  0, 4, 21, 14, 21, 4, 0,
+  0, 4, 4, 31, 4, 4, 0,
+  0, 0, 0, 0, 12, 12, 0,
+  0, 12, 12, 0, 12, 12, 0,
+], 'int')
+
+// Is the bit of letter g lit at the spot c (0..1 across an 8x8 box)?
+const lit = (g: number, c: vec2) => {
+  const col = floor(c.x * 8) - 1
+  const row = floor(c.y * 8)
+  const inside = col >= 0 && col < 5 && row < 7 ? 1 : 0
+  const bits = FONT.at(g * 7 + clamp(row, 0, 6))
+  return inside * signed((bits >> int(4 - clamp(col, 0, 4))) & 1)
 }
+
+// A spot in whole points, as the -1..1 place a shape wants.
+const place = (x: number, y: number) => vec4(((floor(x) + 0.5) / size.x) * 2 - 1, ((floor(y) + 0.5) / size.y) * 2 - 1, 0, 1)
 
 const grove = picture((p): vec4 => {
   const t = time * (1 - still)
   const x = p.point.x
   const y = p.point.y
-  const u = p.uv.x
-  const v = p.uv.y
+
+  // Where this pixel falls on the scene's text grid (the root is xMidYMid slice of 1600x1000).
+  const s = max(max(size.x / 1600, size.y / 1000), 0.01)
+  const sx = (x - (size.x - 1600 * s) / 2) / s
+  const sy = (size.y - y - (size.y - 1000 * s) / 2) / s
+  const row = floor((sy - 2) / LH)
+  const col = floor(sx / CW)
+  const yc = (row + 0.5) * LH + 2
 
   // The moon is pinned top right at a scale that fits the window (the scene's xMaxYMin meet).
   const m = max(min(size.x / 1600, size.y / 1000), 0.01)
-  const moonDist = length(vec2(x - (size.x - 260 * m), y - (size.y - 150 * m))) / m
-  const offMoon = smoothstep(190, 240, moonDist)
+  const offMoon = smoothstep(190, 240, length(vec2(x - (size.x - 260 * m), y - (size.y - 150 * m))) / m)
 
-  // Pines: a very gentle lean that grows with height, a slow gust rolling across.
-  const forest = 1 - smoothstep(0.62, 0.8, v)
-  const sway = 2.2 * forest * v * v * (sin(t * 0.33 + u * 2.4) * 0.7 + sin(t * 0.21 + u * 5.1 + 1.3) * 0.3)
+  // Pines: each row leans a little more the higher it is, with a slow gust running up the rows.
+  const h = clamp(1 - yc / 1000, 0, 1)
+  const trees = smoothstep(250, 420, yc)
+  const sway = trees * h * h * (2.6 * sin(t * 0.33) + 0.8 * sin(t * 0.9 - row * 0.35))
 
-  // Northern lights: a slow wavy ripple through the upper sky.
-  const sky = smoothstep(0.5, 0.65, v) * offMoon
-  const ripple = sky * (sin(v * 22 + t * 0.55 + sin(u * 3 + t * 0.2) * 1.4) * 3.2 + sin(u * 9 - t * 0.4) * 1.2)
-  const bob = sky * sin(u * 6 + t * 0.35) * 1.6
+  // Northern lights: rows ripple, and neighbouring rows slide against each other.
+  const sky = (1 - smoothstep(380, 470, yc)) * offMoon
+  const ripple = sky * (3.5 * sin(t * 0.5 + row * 0.55) + 2 * (mod(row, 2) * 2 - 1) * sin(t * 0.37))
 
-  // Shift by whole pixels only, so the ASCII letters stay crisp instead of smearing between pixels.
-  const dx = floor((sway + ripple) / px + 0.5) * px
-  const dy = floor(bob / px + 0.5) * px
-  const base = scene.sample(vec2(clamp((x + dx) / size.x, 0, 1), clamp((y + dy) / size.y, 0, 1)))
-  return vec4(base.r, base.g, base.b, 1)
+  const dx = (sway + ripple) * s
+
+  // Sharpness test: the left half shifts by screen pixels, the right half by whole points
+  // and samples the scene at its point centers.
+  const left = p.uv.x < 0.5 ? 1 : 0
+  const ax = x + floor(dx / px + 0.5) * px
+  const bx = floor(x + floor(dx + 0.5)) + 0.5
+  const by = floor(y) + 0.5
+  const ux = left > 0 ? ax : bx
+  const uy = left > 0 ? y : by
+  const base = scene.sample(vec2(clamp(ux / size.x, 0, 1), clamp(uy / size.y, 0, 1)))
+
+  // Each letter twinkles on its own: softly in the trees, more in the aurora.
+  const amp = 0.08 * trees + 0.3 * sky
+  const tw = 1 + amp * sin(t * (0.7 + hash(col, row) * 0.9) + hash(row, col) * 6.283)
+  const lum = max(base.r, max(base.g, base.b))
+  const f = 1 + (tw - 1) * smoothstep(0.1, 0.25, lum)
+  return vec4(vec3(base.r, base.g, base.b) * f, 1)
 })
 
-// Fireflies: 14 soft yellow-green glows drifting low among the trees.
+// Steps a second for the hopping things: low on purpose, for the clunky feel.
+const hop = (rate: number) => floor(time * (1 - still) * rate) / rate
+
+// Fireflies: 16 letters (*, + and .) hopping about low among the trees.
 const fireflies = shapes(
-  { count: 14, draw: 'points', cover: 0.02, blend: 'add' },
+  { count: 16, draw: 'points', cover: 0.02, blend: 'add' },
   (i) => {
-    const t = time * (1 - still)
+    const t = hop(6)
     const hx = hash(i, 1.7)
     const hy = hash(i, 9.2)
     const fx = hx * size.x + sin(t * (0.08 + hx * 0.06) + i) * 40
     const fy = (0.08 + hy * 0.42) * size.y + sin(t * (0.07 + hy * 0.05) + i * 2.3) * 30
-    const flick = 0.45 + 0.55 * (0.5 + 0.5 * sin(t * (0.6 + hx * 0.5) + i * 4.1))
-    return { at: place(fx, fy), size: min(16 / px, 64), a: vec4(flick * (1 - still), 0, 0, 0), hide: still > 0.5 }
+    const glow = 0.35 + 0.65 * (0.5 + 0.5 * sin(t * (0.6 + hx * 0.5) + i * 4.1))
+    return { at: place(fx, fy), size: min(8 / px, 64), a: vec4(2 + mod(i, 3), glow, 0, 0), hide: still > 0.5 }
   },
-  (s) => {
-    const d = length(vec2(s.coord - 0.5)) * 2
-    const g = exp(-d * d * 5) * s.a.x * 0.6
+  (q) => {
+    const g = lit(q.a.x, vec2(q.coord)) * q.a.y * 0.85
     return vec4(0.92 * g, 0.97 * g, 0.63 * g, g)
   },
 )
 
-// Birds: two flocks of four small "v" marks gliding left to right, wings beating slowly.
+// Birds: two flocks of four, each a "v" that flattens to "-" as it beats its wings.
 const birds = shapes(
   { count: 8, draw: 'points', cover: 0.02 },
   (i) => {
-    const t = time * (1 - still)
+    const t = hop(8)
     const k = i < 4 ? 0 : 1
     const j = i - k * 4
     const fx = fract(t / (k === 0 ? 52 : 68) + k * 0.47) * (size.x + 240) - 120
     const fy = size.y * (k === 0 ? 0.67 : 0.75) + sin(t * 0.25 + k * 2) * 10
     const bx = fx - j * 22 - (j % 2) * 6
     const by = fy - (j % 2) * 10 - j * 3
-    const flap = sin(t * 4.8 + j * 1.7 + k * 0.9)
-    return { at: place(bx, by), size: min(14 / px, 64), a: vec4(flap, 0, 0, 0), hide: still > 0.5 }
+    const up = sin(t * 4.8 + j * 1.7 + k * 0.9) > 0 ? 0 : 1
+    return { at: place(bx, by), size: min(8 / px, 64), a: vec4(up, 0, 0, 0), hide: still > 0.5 }
   },
-  (s) => {
-    const c = vec2(s.coord)
-    const tip = 0.5 - 0.06 - 0.17 * s.a.x
-    const d = min(seg(c, vec2(0.18, tip), vec2(0.5, 0.56)), seg(c, vec2(0.5, 0.56), vec2(0.82, tip)))
-    const a = (1 - smoothstep(0.035, 0.09, d)) * 0.8
+  (q) => {
+    const a = lit(q.a.x, vec2(q.coord)) * 0.85
     return vec4(0.66 * a, 0.76 * a, 0.72 * a, a)
   },
 )
 
-// A shooting star, about every 24 s for a second and a bit: a bright head and a fading tail.
+// A shooting star about every 24 s: a "*" head with a ": : . ." tail, hopping across.
 const star = shapes(
-  { count: 8, draw: 'points', cover: 0.01, blend: 'add' },
+  { count: 6, draw: 'points', cover: 0.01, blend: 'add' },
   (i) => {
-    const t = time * (1 - still)
+    const t = hop(12)
     const cyc = fract(t / 24)
-    const live = smoothstep(0.9, 0.905, cyc) * (1 - smoothstep(0.945, 0.95, cyc))
+    const live = cyc > 0.9 && cyc < 0.95 ? 1 : 0
     const n = hash(1 + t / 24 - cyc, 3.3)
     const run = clamp((cyc - 0.9) / 0.05, 0, 1)
-    const back = i * 6
+    const back = i * 9
     const hx = size.x * (0.1 + 0.5 * n) + run * 300 - back
     const hy = size.y * (0.93 - 0.08 * n) - run * 100 + back / 3
-    return { at: place(hx, hy), size: min(5 / px, 64), a: vec4(live * (1 - i / 8), 0, 0, 0), hide: live < 0.01 }
+    const g = i === 0 ? 2 : i < 3 ? 5 : 4
+    return { at: place(hx, hy), size: min(8 / px, 64), a: vec4(g, live * (1 - i / 7), 0, 0), hide: live < 0.5 }
   },
-  (s) => {
-    const d = length(vec2(s.coord - 0.5)) * 2
-    const g = (1 - smoothstep(0.3, 1, d)) * s.a.x
+  (q) => {
+    const g = lit(q.a.x, vec2(q.coord)) * q.a.y
     return vec4(0.95 * g, 0.98 * g, g, g)
   },
 )
