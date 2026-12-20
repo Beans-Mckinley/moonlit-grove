@@ -1,4 +1,4 @@
-import type { Register, ThemeSetArgs } from 'claude-code'
+import type { ElementConstructor, Register, ThemeSetArgs } from 'claude-code'
 
 import { makeColors } from './make-colors.js'
 import { SCENE } from './scene.js'
@@ -25,8 +25,9 @@ const { theme, problems } = makeColors({
 
 const BASE: ThemeSetArgs = {
   colors: theme,
-  // Frosted panels: enough to keep text crisp over the busy ASCII, light enough that the forest shows around them.
-  backdrop: { scene: 'moonlit-grove', glass: { blur: 8, tint: '#0b1510', opacity: 0.8 } },
+  // No blur on the glass: blurring a moving backdrop costs work on every frame, and the app then freezes it.
+  // Messages sit on near-solid cards (style below), so text stays readable without it.
+  backdrop: { scene: 'moonlit-grove', glass: { blur: 0, tint: '#0b1510', opacity: 0.8 } },
 }
 
 // Each message sits on a near-solid dark card, so words never land on bare ASCII.
@@ -65,6 +66,11 @@ export const register: Register = on => {
       return next(e)
     }
     const { Svg } = $.ui.resolve(e)
-    return <Svg source={SCENE} alt="ASCII pine forest under an eclipse moon, with northern lights, lanterns and fireflies" isInteractive />
+    const still = <Svg source={SCENE} alt="ASCII pine forest under an eclipse moon, with northern lights, lanterns and fireflies" />
+    // The picture stays still (drawn once); ./shader.ts moves it gently on the GPU. Where shaders
+    // don't play (an older build, Reduce Motion, a weak GPU) the still picture is the whole scene.
+    // The engine finds the file by reading this source: keep the element named Shader and the path a string.
+    const { Shader } = $.ui.resolve(e) as unknown as { Shader?: ElementConstructor<{ module: string }> }
+    return Shader === undefined ? still : <Shader module="./shader.ts">{still}</Shader>
   })
 }

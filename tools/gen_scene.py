@@ -217,8 +217,8 @@ text{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;font-size
 .aw1{animation:wig 7s steps(5) infinite alternate}
 .aw2{animation:wig 9s steps(5) infinite alternate-reverse}
 @keyframes wig{0%{transform:translateX(-7px) skewX(-3deg)}25%{transform:translateX(-3px) skewX(-1deg) scaleY(1.02)}50%{transform:translateX(1px) skewX(0deg) scaleY(1.04)}75%{transform:translateX(5px) skewX(1.5deg) scaleY(1.02)}100%{transform:translateX(8px) skewX(3deg)}}
-.swn{animation:sway 16s steps(6) infinite alternate}
-.swm{animation:sway 21s steps(6) infinite alternate-reverse}
+.swn{animation:none}
+.swm{animation:none}
 @keyframes sway{0%{transform:skewX(-.3deg)}25%{transform:skewX(-.21deg)}50%{transform:skewX(0deg)}75%{transform:skewX(.21deg)}100%{transform:skewX(.3deg)}}
 .flock{fill:#a9c2b8;font-size:10px;opacity:.75;animation:fly linear infinite}
 .k0{animation-duration:52s;animation-delay:-12s}
@@ -239,6 +239,7 @@ text{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;font-size
 .s2{animation-duration:33s;animation-delay:-24s}
 @keyframes shoot{0%,95.5%{opacity:0;transform:translateX(0)}96%{opacity:.95}98.5%{opacity:0;transform:translateX(280px)}100%{opacity:0;transform:translateX(280px)}}
 @keyframes breathe{from{opacity:.84}to{opacity:1}}
+*{animation:none!important}
 @keyframes ripple{from{transform:translateX(-5px)}to{transform:translateX(5px)}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes shine{from{opacity:.5}to{opacity:.95}}
