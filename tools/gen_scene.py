@@ -41,7 +41,9 @@ def put(L, r, c, ch):
         grid[L][(r, c)] = ch
 
 TOPS = {L: {} for L in LAYERS}      # (r, c) -> tree number, for the top rows that sway
-TOP_ROWS = {"far": 0, "mid": 0, "near": 4}
+import os
+# mid-tree sway (MID_SWAY=1) runs past the length limit, so only the near trees sway
+TOP_ROWS = {"far": 0, "mid": 3 if os.environ.get("MID_SWAY", "0") == "1" else 0, "near": 8}
 TREES = [0]
 
 def pine(L, cx, base_r, hp, w, lit=0.0, trunk=4, sparse=0.0):
@@ -67,7 +69,7 @@ def pine(L, cx, base_r, hp, w, lit=0.0, trunk=4, sparse=0.0):
                 ch = random.choice("^/\\" if dx < 0 else "^\\/")
             put(L, r, c, ch)
             if y < TOP_ROWS[L] and 0 <= r < ROWS and 0 <= c < COLS:
-                TOPS[L][(r, c)] = TREES[0]
+                TOPS[L][(r, c)] = (TREES[0], 0 if L == "near" and y < 4 else 1)
     for y in range(trunk):
         put(L, base_r + y, int(cx), "|")
         if random.random() < 0.5:
@@ -267,8 +269,8 @@ def drop_specks(cells, least):
 NEAR = banded([(0, "#8fcf9f"), (0.5, "#4f8f63"), (1, "#1f4732")], 200, 1000, 24)
 MID = banded([(0, "#6fae86"), (1, "#2c5a40")], 450, 1000, 16)
 FAR = lambda r: "#2a4d43"       # the old #4f8f80 at 42% over the night sky, as one solid color
-AUV = banded([(0, "#e8788f"), (0.5, "#c58ce6"), (1, "#7f8ff0")], 50, 350, 12)
-AUG = banded([(0, "#f2a0b8"), (0.35, "#d98ad8"), (0.7, "#9b8cf2"), (1, "#6f9ef2")], 120, 450, 12)
+AUV = banded([(0, "#ff3b4f"), (0.2, "#ff5a8a"), (0.4, "#f060d0"), (0.6, "#b070ff"), (0.8, "#6f80ff"), (1, "#4fa8ff")], 50, 350, 16)
+AUG = banded([(0, "#ff4a3d"), (0.15, "#ff6a6a"), (0.3, "#ff7ab8"), (0.5, "#e06ae8"), (0.7, "#9a76ff"), (0.85, "#5f8cff"), (1, "#4fc0ff")], 120, 450, 16)
 
 CSS = """text{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;font-size:7.5px}
 .ring{fill:#b4e2ff;font-size:8px}
@@ -278,8 +280,8 @@ CSS = """text{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;
 @keyframes mglow{from{fill-opacity:.8}to{fill-opacity:1}}
 .au1{animation:au1 12s steps(24) infinite alternate}
 .au2{animation:au2 15s steps(30) infinite alternate-reverse}
-@keyframes au1{from{fill-opacity:.45}to{fill-opacity:.75}}
-@keyframes au2{from{fill-opacity:.35}to{fill-opacity:.6}}
+@keyframes au1{from{fill-opacity:.6}to{fill-opacity:.95}}
+@keyframes au2{from{fill-opacity:.5}to{fill-opacity:.85}}
 .r0,.r1,.r2,.r3,.r4,.r5{animation:hop 8s step-end infinite}
 .r1{animation-duration:9.5s;animation-delay:-2.25s}
 .r2{animation-duration:7s;animation-delay:-4.5s}
@@ -289,10 +291,12 @@ CSS = """text{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;
 @keyframes hop{0%{transform:translateX(0)}25%{transform:translateX(4.5px)}50%{transform:translateX(0)}75%{transform:translateX(-4.5px)}100%{transform:translateX(0)}}
 .sp{fill:#f4b8dc;fill-opacity:0;animation:spk 5s step-end infinite}
 @keyframes spk{0%{fill-opacity:0}60%{fill-opacity:.85}75%{fill-opacity:0}}
-.t0,.t1,.t2{animation:tip 9s step-end infinite}
-.t1{animation-duration:11s;animation-delay:-3s}
-.t2{animation-duration:13s;animation-delay:-7.5s}
-@keyframes tip{0%{transform:translateX(0)}50%{transform:translateX(4.5px)}100%{transform:translateX(0)}}
+.t0,.t1,.t2{animation:tip 8s step-end infinite}
+.u0,.u1,.u2{animation:bend 8s step-end infinite}
+.t1,.u1{animation-duration:10s;animation-delay:-3s}
+.t2,.u2{animation-duration:12s;animation-delay:-7.5s}
+@keyframes tip{0%{transform:translateX(0)}20%{transform:translateX(4.5px)}40%{transform:translateX(9px)}60%{transform:translateX(4.5px)}80%{transform:translateX(0)}}
+@keyframes bend{0%{transform:translateX(0)}40%{transform:translateX(4.5px)}60%{transform:translateX(0)}}
 .tw{fill:#cfe6dc}
 .ta{animation:twa 6s step-end infinite}
 .tb{fill-opacity:0;animation:twb 6s step-end infinite}
@@ -311,12 +315,11 @@ CSS = """text{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;
 @keyframes flicker{from{fill-opacity:.12}to{fill-opacity:.6}}
 @keyframes drift{from{transform:translate(0,0)}to{transform:translate(32px,-38px)}}
 .shoot{fill:#f2f8ff;font-size:9px;font-weight:700;fill-opacity:0}
-.s0{animation:sh0 19s infinite;animation-delay:-3s}
-.s1{animation:sh1 27s infinite;animation-delay:-14s}
-.s2{animation:sh2 33s infinite;animation-delay:-24s}
 """
 # shooting stars: dark until the streak, which crosses in 4 hops of one tick each, then gone
-for k, period in enumerate((19, 27, 33)):
+SHOOT = [(300, 90, 19, -3), (900, 60, 27, -14), (1150, 140, 33, -24), (560, 170, 23, -9), (720, 30, 29, -20)]
+for k, (_x, _y, period, delay) in enumerate(SHOOT):
+    CSS += f".s{k}{{animation:sh{k} {period}s infinite;animation-delay:{delay}s}}\n"
     a, b = (period - 1) / period * 100, (period - 0.5) / period * 100
     CSS += (f"@keyframes sh{k}{{0%{{fill-opacity:0;transform:translateX(0);animation-timing-function:step-end}}"
             f"{a:.6f}%{{fill-opacity:.95;transform:translateX(0);animation-timing-function:steps(4)}}"
@@ -344,13 +347,13 @@ for rad, d in dots.items():
     out.append(f'<path d="{"".join(d)}" stroke="#a8c4b4" stroke-opacity=".5" stroke-width="{num(rad * 2)}" stroke-linecap="round" fill="none"/>')
 tw = [rc for rc, ch in list(stars.items())[1::3] if ch != "."]
 fx.shuffle(tw)
-for i, (r, c) in enumerate(tw[:8]):
+for i, (r, c) in enumerate(tw[:12]):
     dl = -fx.randrange(0, 48) * TICK
     x, y = num(c * CW), num((r + 1) * LH)
     out.append(f'<g class="tw"><text class="ta" x="{x}" y="{y}" style="animation-delay:{num(dl)}s">+</text>'
                f'<text class="tb" x="{x}" y="{y}" style="animation-delay:{num(dl)}s">*</text></g>')
     FRAGS[0] += 2
-for k, (x, y) in enumerate(((300, 90), (900, 60), (1150, 140))):
+for k, (x, y, _p, _d) in enumerate(SHOOT):
     out.append(f'<g transform="rotate(18 {x} {y})"><text class="shoot s{k}" x="{x}" y="{y}">.  .  : :+*</text></g>')
     FRAGS[0] += 1
 out.append('</svg>')
@@ -411,13 +414,14 @@ out.append("</svg>")
 out.append(f'<svg width="100%" height="100%" viewBox="0 0 {W} {H}" preserveAspectRatio="xMidYMax slice">')
 # northern lights: rows of streak letters; each row hops a letter left or right on its own clock,
 # the two curtains breathe brighter and dimmer, and a few letters flash on like sparks
+SPARK = ["#ff5a5a", "#ff9a6a", "#ffd27a", "#ff8fd0", "#d9a0ff", "#9fb4ff", "#8fd8ff"]
 hop = lambda r: f"r{(r * 7 + r // 3) % 6}"
 out.append('<g class="au2">' + rows_out(close_gaps(au_v, 3), AUV, 30, hop) + '</g>')
 out.append('<g class="au1">' + rows_out(close_gaps(au_g, 3), AUG, 30, hop) + '</g>')
 cells = sorted(set(au_g) | set(au_v))
 fx.shuffle(cells)
 for (r, c) in cells[:12]:
-    out.append(f'<text class="sp" x="{num(c * CW)}" y="{num((r + 1) * LH)}" style="animation-delay:-{num(fx.randrange(0, 40) * TICK)}s">{fx.choice("|!:")}</text>')
+    out.append(f'<text class="sp" x="{num(c * CW)}" y="{num((r + 1) * LH)}" style="fill:{fx.choice(SPARK)};animation-delay:-{num(fx.randrange(0, 40) * TICK)}s">{fx.choice("|!:")}</text>')
     FRAGS[0] += 1
 
 def split_tops(L):
@@ -428,15 +432,15 @@ def split_tops(L):
         if t is None:
             body[rc] = ch
         else:
-            tops.setdefault(t % 3, {})[rc] = ch
+            tops.setdefault((t[0] % 3, t[1]), {})[rc] = ch
     return body, tops
 
 out.append(rows_out(close_gaps(drop_specks(grid["far"], 3), 4), FAR, 30))
 for L, color in (("mid", MID), ("near", NEAR)):
     body, tops = split_tops(L)
     out.append(rows_out(body, color, 40))
-    for ph, cells_ in sorted(tops.items()):
-        out.append(f'<g class="t{ph}">' + rows_out(cells_, color, 40) + '</g>')
+    for (ph, lvl), cells_ in sorted(tops.items()):
+        out.append(f'<g class="{"tu"[lvl]}{ph}">' + rows_out(cells_, color, 40) + '</g>')
 # lanterns: warm glow plus a bright mark, low among the near trees
 for i in range(7):
     c = random.choice(list(range(18, 77)) + list(range(COLS - 77, COLS - 18)))
@@ -450,7 +454,7 @@ for _ in range(40):
     x, y = random.randint(60, W - 60), random.randint(int(H * 0.4), H - 60)
     d1, d2 = random.uniform(16, 28), random.uniform(4.5, 8)
     ch = random.choice(["*", "+", "."])
-    if _ < 24:
+    if _ < 32:
         out.append(f'<text class="fly v{_ % 4}" x="{x}" y="{y}">{ch}</text>')
         FRAGS[0] += 1
 out.append("</svg>")
