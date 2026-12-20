@@ -1,7 +1,7 @@
 import type { Register, ThemeSetArgs } from 'claude-code'
 
 import { makeColors } from './make-colors.js'
-import { MOTION, SCENE } from './scene.js'
+import { SCENE } from './scene.js'
 
 // Moonlit grove: deep forest greens. A dark scene, so dark mode only.
 const { theme, problems } = makeColors({
@@ -65,18 +65,10 @@ export const register: Register = on => {
     if (e.surface !== 'desktop' && e.surface !== 'mobile') {
       return next(e)
     }
-    const { Box, Svg } = $.ui.resolve(e)
-    // Two layers, each drawn as a plain image, as sharp as the app's own text.
-    // SCENE is the still forest (no animation, so it is drawn once). MOTION holds only what moves
-    // (aurora, birds, fireflies, lanterns, shooting stars, the moon's ring) and is laid over it,
-    // so each tick redraws a small picture instead of all 30,000 letters.
-    return (
-      <Box width="100%" height="100%">
-        <Svg source={SCENE} alt="ASCII pine forest under an eclipse moon, with lanterns" />
-        <Box position="absolute" top={0} left={0} right={0} bottom={0}>
-          <Svg source={MOTION} alt="Northern lights, birds, fireflies and shooting stars moving over the forest" />
-        </Box>
-      </Box>
-    )
+    const { Svg } = $.ui.resolve(e)
+    // One plain Svg, as sharp as the app's own text. The app plays motion only for a backdrop that is a
+    // single Svg (two stacked Svgs are drawn still), and holds it still for good when one draw of it takes
+    // over about 6 ms. SCENE is built to draw in about half that (tools/weigh_scene.py measures it).
+    return <Svg source={SCENE} alt="ASCII pine forest under an eclipse moon, with northern lights, birds, lanterns and fireflies" />
   })
 }

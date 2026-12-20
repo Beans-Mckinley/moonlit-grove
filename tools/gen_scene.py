@@ -40,9 +40,14 @@ def put(L, r, c, ch):
     if 0 <= r < ROWS and 0 <= c < COLS and ch != " ":
         grid[L][(r, c)] = ch
 
+TOPS = {L: {} for L in LAYERS}      # (r, c) -> tree number, for the top rows that sway
+TOP_ROWS = {"far": 0, "mid": 0, "near": 4}
+TREES = [0]
+
 def pine(L, cx, base_r, hp, w, lit=0.0, trunk=4, sparse=0.0):
     """Tiered pine. cx col, base_r row of the canopy foot, hp height in rows, w half-width at base."""
     top = base_r - hp
+    TREES[0] += 1
     tiers = max(3, int(hp // (7 * K)))
     tl = hp / tiers
     for y in range(hp):
@@ -61,6 +66,8 @@ def pine(L, cx, base_r, hp, w, lit=0.0, trunk=4, sparse=0.0):
             if abs(c - cx) > hw - 1 and random.random() < 0.5:
                 ch = random.choice("^/\\" if dx < 0 else "^\\/")
             put(L, r, c, ch)
+            if y < TOP_ROWS[L] and 0 <= r < ROWS and 0 <= c < COLS:
+                TOPS[L][(r, c)] = TREES[0]
     for y in range(trunk):
         put(L, base_r + y, int(cx), "|")
         if random.random() < 0.5:
@@ -191,84 +198,173 @@ def rows_of(cells):
         out[r] = "".join(d.get(c, " ") for c in range(m + 1))
     return out
 
-out = []
-out.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" preserveAspectRatio="xMidYMid slice">')
-out.append("""<style>
-text{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;font-size:7.5px}
-.star{fill:#a8c4b4;fill-opacity:.45}
-.far{fill:#4f8f80;fill-opacity:.42}
-.mid{fill:url(#mid)}
-.near{fill:url(#near)}
+
+# ---------------------------------------------------------------------------------------------
+# Output: ONE Svg. The app plays motion only when the backdrop is a single Svg, and holds it
+# still for good when one draw of it takes over about 6 ms (tools/weigh_scene.py measures this).
+# A draw costs about 2 microseconds per separate text piece, plus more for gradient-filled
+# letters, so: solid colors per row, long merged rows, and only small things move.
+# Every animation steps on one shared clock of 8 ticks a second (durations, delays and step
+# lengths are whole ticks), so the picture changes at most 8 times a second.
+# ---------------------------------------------------------------------------------------------
+import re as _re
+TICK = 0.125
+fx = random.Random(23)      # new choices (twinkles, sparkles, sway phases) without disturbing the forest's seed
+
+def num(v):
+    return f"{v:.1f}".rstrip("0").rstrip(".")
+
+def mix(stops, t):
+    t = min(1.0, max(0.0, t))
+    for (o0, c0), (o1, c1) in zip(stops, stops[1:]):
+        if t <= o1:
+            u = 0 if o1 == o0 else (t - o0) / (o1 - o0)
+            a = [int(c0[i:i + 2], 16) for i in (1, 3, 5)]
+            b = [int(c1[i:i + 2], 16) for i in (1, 3, 5)]
+            return "#" + "".join(f"{round(x + (y - x) * u):02x}" for x, y in zip(a, b))
+    return stops[-1][1]
+
+def banded(stops, y0, y1, levels):
+    """A vertical gradient as one solid color per row (quantized), the way a terminal colors rows."""
+    return lambda r: mix(stops, round(((r + 0.5) * LH - y0) / (y1 - y0) * levels) / levels)
+
+FRAGS = [0]
+def rows_out(cells, color_of, gap, phase_of=None):
+    """cells -> <text> pieces: one per run of letters (runs closer than `gap` spaces are merged),
+    grouped by phase class (for motion) and then by fill color."""
+    tree = {}
+    for r, line in sorted(rows_of(cells).items()):
+        y = num((r + 1) * LH)
+        ph = phase_of(r) if phase_of else ""
+        for m in _re.finditer(r"\S(?:.*?\S)?(?= {%d,}|$)" % gap, line):
+            tree.setdefault(ph, {}).setdefault(color_of(r), []).append(f'<text x="{num(m.start() * CW)}" y="{y}">{esc(m.group(0))}</text>')
+            FRAGS[0] += 1
+    html = []
+    for ph, by_color in tree.items():
+        inner = "".join(f'<g fill="{col}">' + "".join(t) + "</g>" for col, t in by_color.items())
+        html.append(f'<g class="{ph}">{inner}</g>' if ph else inner)
+    return "".join(html)
+
+def close_gaps(cells, most, ch="."):
+    """fill gaps of up to `most` blanks between letters in a row with a faint letter (haze, not a break)"""
+    out_ = dict(cells)
+    for r, line in rows_of(cells).items():
+        for m in _re.finditer(r"(?<=\S)( {1,%d})(?=\S)" % most, line):
+            for c in range(m.start(), m.end()):
+                out_[(r, c)] = ch
+    return out_
+
+def drop_specks(cells, least):
+    """leave out runs shorter than `least` letters that stand alone (stray specks of haze)"""
+    out_ = dict(cells)
+    for r, line in rows_of(cells).items():
+        for m in _re.finditer(r"\S+", line):
+            if len(m.group(0)) < least and line[max(0, m.start() - 3):m.start()].strip() == "" and line[m.end():m.end() + 3].strip() == "":
+                for c in range(m.start(), m.end()):
+                    out_.pop((r, c), None)
+    return out_
+
+NEAR = banded([(0, "#8fcf9f"), (0.5, "#4f8f63"), (1, "#1f4732")], 200, 1000, 24)
+MID = banded([(0, "#6fae86"), (1, "#2c5a40")], 450, 1000, 16)
+FAR = lambda r: "#2a4d43"       # the old #4f8f80 at 42% over the night sky, as one solid color
+AUV = banded([(0, "#e8788f"), (0.5, "#c58ce6"), (1, "#7f8ff0")], 50, 350, 12)
+AUG = banded([(0, "#f2a0b8"), (0.35, "#d98ad8"), (0.7, "#9b8cf2"), (1, "#6f9ef2")], 120, 450, 12)
+
+CSS = """text{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;font-size:7.5px}
 .ring{fill:#b4e2ff;font-size:8px}
-.b1{animation:breathe 9s steps(54) infinite alternate}
-.b2{animation:breathe 12s steps(72) infinite alternate-reverse}
-@keyframes breathe{from{fill-opacity:.84}to{fill-opacity:1}}
-.spin{transform-box:fill-box;transform-origin:50% 50%;animation:spin 240s steps(1440) infinite}
-.lamp{fill:#ffc27a;font-size:11px;animation:shine 5s steps(30) infinite alternate}
-.lglow{animation:shine 5s steps(30) infinite alternate}
-.d1{animation-delay:-1.5s}
-.d2{animation-delay:-3.5s}
-.fly{fill:#eaf7a0;font-size:10px;animation:drift 18s steps(108) infinite alternate,flicker 5s steps(30) infinite alternate}
-.v0{animation-duration:18s,5s;animation-timing-function:steps(108),steps(30);animation-delay:-4s,-1s}
-.v1{animation-duration:23s,6.5s;animation-timing-function:steps(138),steps(39);animation-delay:-11s,-3s}
-.v2{animation-duration:27s,7.5s;animation-timing-function:steps(162),steps(45);animation-delay:-7s,-5s}
-.v3{animation-duration:20s,5.5s;animation-timing-function:steps(120),steps(33);animation-delay:-15s,-2s}
-.mtex{fill:url(#mface);font-size:7px;font-weight:700;fill-opacity:.95;animation:mglow 14s steps(84) infinite alternate}
+.spin{transform-box:fill-box;transform-origin:50% 50%;animation:spin 240s steps(1920) infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.mtex{fill:url(#mface);font-size:7px;font-weight:700;animation:mglow 14s steps(28) infinite alternate}
 @keyframes mglow{from{fill-opacity:.8}to{fill-opacity:1}}
-.aug{fill:url(#auc);animation:aur 26s steps(78) infinite alternate}
-.auv{fill:url(#auc2);animation:aurv 33s steps(99) infinite alternate-reverse}
-@keyframes aur{0%{transform:translateX(-24px);fill-opacity:.45}50%{fill-opacity:.75}100%{transform:translateX(30px);fill-opacity:.55}}
-@keyframes aurv{0%{transform:translateX(-24px);fill-opacity:.35}50%{fill-opacity:.6}100%{transform:translateX(30px);fill-opacity:.45}}
-.aw1,.aw2,.swn,.swm{transform-box:fill-box;transform-origin:50% 100%}
-.aw1{animation:wig 8s steps(12) infinite alternate}
-.aw2{animation:wig 12s steps(18) infinite alternate-reverse}
-@keyframes wig{0%{transform:translateX(-7px) skewX(-3deg)}25%{transform:translateX(-3px) skewX(-1deg) scaleY(1.02)}50%{transform:translateX(1px) skewX(0deg) scaleY(1.04)}75%{transform:translateX(5px) skewX(1.5deg) scaleY(1.02)}100%{transform:translateX(8px) skewX(3deg)}}
-.swn{animation:sway 16s steps(24) infinite alternate}
-.swm{animation:sway 20s steps(30) infinite alternate-reverse}
-@keyframes sway{0%{transform:skewX(-.3deg)}25%{transform:skewX(-.21deg)}50%{transform:skewX(0deg)}75%{transform:skewX(.21deg)}100%{transform:skewX(.3deg)}}
+.au1{animation:au1 12s steps(24) infinite alternate}
+.au2{animation:au2 15s steps(30) infinite alternate-reverse}
+@keyframes au1{from{fill-opacity:.45}to{fill-opacity:.75}}
+@keyframes au2{from{fill-opacity:.35}to{fill-opacity:.6}}
+.r0,.r1,.r2,.r3,.r4,.r5{animation:hop 8s step-end infinite}
+.r1{animation-duration:9.5s;animation-delay:-2.25s}
+.r2{animation-duration:7s;animation-delay:-4.5s}
+.r3{animation-duration:10.5s;animation-delay:-1.125s}
+.r4{animation-duration:8.5s;animation-delay:-6.375s}
+.r5{animation-duration:11s;animation-delay:-3.625s}
+@keyframes hop{0%{transform:translateX(0)}25%{transform:translateX(4.5px)}50%{transform:translateX(0)}75%{transform:translateX(-4.5px)}100%{transform:translateX(0)}}
+.sp{fill:#f4b8dc;fill-opacity:0;animation:spk 5s step-end infinite}
+@keyframes spk{0%{fill-opacity:0}60%{fill-opacity:.85}75%{fill-opacity:0}}
+.t0,.t1,.t2{animation:tip 9s step-end infinite}
+.t1{animation-duration:11s;animation-delay:-3s}
+.t2{animation-duration:13s;animation-delay:-7.5s}
+@keyframes tip{0%{transform:translateX(0)}50%{transform:translateX(4.5px)}100%{transform:translateX(0)}}
+.tw{fill:#cfe6dc}
+.ta{animation:twa 6s step-end infinite}
+.tb{fill-opacity:0;animation:twb 6s step-end infinite}
+@keyframes twa{0%{fill-opacity:.75}70%{fill-opacity:0}85%{fill-opacity:.75}}
+@keyframes twb{0%{fill-opacity:0}70%{fill-opacity:.95}85%{fill-opacity:0}}
 .flock{fill:#a9c2b8;fill-opacity:.75}
-.k0{animation:fly 52s steps(156) infinite;animation-delay:-12s}
-.k1{animation:fly 68s steps(204) infinite;animation-delay:-40s}
-@keyframes fly{0%{transform:translate(0,0)}50%{transform:translate(860px,-26px)}100%{transform:translate(1760px,8px)}}
-.wu{animation:flap 1s steps(1) infinite}
-.wd{fill-opacity:0;animation:flap2 1s steps(1) infinite}
+.k0{animation:fly 49s steps(196) infinite;animation-delay:-12s}
+.k1{animation:fly 64s steps(256) infinite;animation-delay:-40s}
+@keyframes fly{0%{transform:translate(0,0)}50%{transform:translate(882px,-26px)}100%{transform:translate(1764px,8px)}}
+.wu{animation:flap 1s step-end infinite}
+.wd{fill-opacity:0;animation:flap2 1s step-end infinite}
 .f1{animation-delay:-.5s}
 @keyframes flap{0%{fill-opacity:1}50%{fill-opacity:0}}
 @keyframes flap2{0%{fill-opacity:0}50%{fill-opacity:1}}
-.shoot{fill:#f2f8ff;font-size:9px;font-weight:700;fill-opacity:0}
-.s0{animation:sh0 19s infinite;animation-delay:-3s}
-@keyframes sh0{0%{fill-opacity:0;transform:translateX(0);animation-timing-function:steps(1)}94.73684%{fill-opacity:.95;transform:translateX(0);animation-timing-function:steps(4)}98.24561%{fill-opacity:0;transform:translateX(280px);animation-timing-function:steps(1)}100%{fill-opacity:0;transform:translateX(280px)}}
-.s1{animation:sh1 27s infinite;animation-delay:-14s}
-@keyframes sh1{0%{fill-opacity:0;transform:translateX(0);animation-timing-function:steps(1)}96.29630%{fill-opacity:.95;transform:translateX(0);animation-timing-function:steps(4)}98.76543%{fill-opacity:0;transform:translateX(280px);animation-timing-function:steps(1)}100%{fill-opacity:0;transform:translateX(280px)}}
-.s2{animation:sh2 33s infinite;animation-delay:-24s}
-@keyframes sh2{0%{fill-opacity:0;transform:translateX(0);animation-timing-function:steps(1)}96.96970%{fill-opacity:.95;transform:translateX(0);animation-timing-function:steps(4)}98.98990%{fill-opacity:0;transform:translateX(280px);animation-timing-function:steps(1)}100%{fill-opacity:0;transform:translateX(280px)}}
-@keyframes spin{to{transform:rotate(360deg)}}
+.lamp{fill:#ffc27a;font-size:11px}
+.lamp,.lglow{animation:shine 5s steps(10) infinite alternate}
 @keyframes shine{from{fill-opacity:.5}to{fill-opacity:.95}}
+.d1{animation-delay:-1.5s}
+.d2{animation-delay:-3.5s}
+.fly{fill:#eaf7a0;font-size:10px;animation:drift 18s steps(36) infinite alternate,flicker 5s steps(10) infinite alternate}
+.v1{animation-duration:23s,6.5s;animation-timing-function:steps(46),steps(13);animation-delay:-11s,-3s}
+.v2{animation-duration:27s,7.5s;animation-timing-function:steps(54),steps(15);animation-delay:-7s,-5s}
+.v3{animation-duration:20s,5.5s;animation-timing-function:steps(40),steps(11);animation-delay:-15s,-2s}
+.v0{animation-delay:-4s,-1s}
 @keyframes flicker{from{fill-opacity:.12}to{fill-opacity:.6}}
 @keyframes drift{from{transform:translate(0,0)}to{transform:translate(32px,-38px)}}
-</style>""")
+.shoot{fill:#f2f8ff;font-size:9px;font-weight:700;fill-opacity:0}
+.s0{animation:sh0 19s infinite;animation-delay:-3s}
+.s1{animation:sh1 27s infinite;animation-delay:-14s}
+.s2{animation:sh2 33s infinite;animation-delay:-24s}
+"""
+# shooting stars: dark until the streak, which crosses in 4 hops of one tick each, then gone
+for k, period in enumerate((19, 27, 33)):
+    a, b = (period - 1) / period * 100, (period - 0.5) / period * 100
+    CSS += (f"@keyframes sh{k}{{0%{{fill-opacity:0;transform:translateX(0);animation-timing-function:step-end}}"
+            f"{a:.6f}%{{fill-opacity:.95;transform:translateX(0);animation-timing-function:steps(4)}}"
+            f"{b:.6f}%{{fill-opacity:0;transform:translateX(280px);animation-timing-function:step-end}}"
+            f"100%{{fill-opacity:0;transform:translateX(280px)}}}}\n")
+# reduced motion: the app takes animation out; every moving thing above has a resting place and look.
+
+out = []
+out.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" preserveAspectRatio="xMidYMid slice">')
+out.append("<style>" + CSS + "</style>")
 out.append('<defs>'
            '<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#060c09"/><stop offset=".5" stop-color="#0b1711"/><stop offset="1" stop-color="#10201a"/></linearGradient>'
-           f'<linearGradient id="mid" gradientUnits="userSpaceOnUse" x1="0" y1="{H*0.45:.0f}" x2="0" y2="{H}"><stop offset="0" stop-color="#6fae86"/><stop offset="1" stop-color="#2c5a40"/></linearGradient>'
-           f'<linearGradient id="near" gradientUnits="userSpaceOnUse" x1="0" y1="{H*0.2:.0f}" x2="0" y2="{H}"><stop offset="0" stop-color="#8fcf9f"/><stop offset=".5" stop-color="#4f8f63"/><stop offset="1" stop-color="#1f4732"/></linearGradient>'
            '<radialGradient id="halo"><stop offset="0" stop-color="#9ad6ff" stop-opacity=".4"/><stop offset=".45" stop-color="#5aa7d6" stop-opacity=".13"/><stop offset="1" stop-color="#5aa7d6" stop-opacity="0"/></radialGradient>'
            '<radialGradient id="mface" gradientUnits="userSpaceOnUse" cx="1322" cy="132" r="80"><stop offset="0" stop-color="#d6dde2"/><stop offset=".6" stop-color="#9aa6ae"/><stop offset="1" stop-color="#5f6c75"/></radialGradient>'
            '<radialGradient id="warm"><stop offset="0" stop-color="#ffb35c" stop-opacity=".45"/><stop offset="1" stop-color="#ffb35c" stop-opacity="0"/></radialGradient>'
            '</defs>')
 out.append(f'<rect width="{W}" height="{H}" fill="url(#sky)"/>')
-# northern lights: soft bands that drift and breathe slowly; plus three occasional shooting stars
-out.append('<defs><linearGradient id="au1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cf0b4" stop-opacity="0"/><stop offset=".5" stop-color="#7cf0b4" stop-opacity=".22"/><stop offset="1" stop-color="#3fbf8f" stop-opacity="0"/></linearGradient>'
-           '<linearGradient id="au2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a7cf0" stop-opacity="0"/><stop offset=".55" stop-color="#8f8cf5" stop-opacity=".16"/><stop offset="1" stop-color="#5aa7d6" stop-opacity="0"/></linearGradient>'
-           f'<linearGradient id="auc" gradientUnits="userSpaceOnUse" x1="0" y1="{H*0.12:.0f}" x2="0" y2="{H*0.45:.0f}"><stop offset="0" stop-color="#f2a0b8"/><stop offset=".35" stop-color="#d98ad8"/><stop offset=".7" stop-color="#9b8cf2"/><stop offset="1" stop-color="#6f9ef2"/></linearGradient>'
-           f'<linearGradient id="auc2" gradientUnits="userSpaceOnUse" x1="0" y1="{H*0.05:.0f}" x2="0" y2="{H*0.35:.0f}"><stop offset="0" stop-color="#e8788f"/><stop offset=".5" stop-color="#c58ce6"/><stop offset="1" stop-color="#7f8ff0"/></linearGradient>'
-           '<linearGradient id="shoot" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="1" stop-color="#f4fbff" stop-opacity=".9"/></linearGradient></defs>')
+
+# sky layer (fills the screen): stars as dots in two paths, a few twinkling star letters, shooting stars
 out.append(f'<svg width="100%" height="100%" viewBox="0 0 {W} {H}" preserveAspectRatio="xMidYMid slice">')
+dots = {0.9: [], 1.4: []}
+for (r, c), ch in list(stars.items())[::3]:
+    dots[0.9 if ch == "." else 1.4].append(f"M{c * CW:.0f} {r * LH:.0f}h0")
+for rad, d in dots.items():
+    out.append(f'<path d="{"".join(d)}" stroke="#a8c4b4" stroke-opacity=".5" stroke-width="{num(rad * 2)}" stroke-linecap="round" fill="none"/>')
+tw = [rc for rc, ch in list(stars.items())[1::3] if ch != "."]
+fx.shuffle(tw)
+for i, (r, c) in enumerate(tw[:8]):
+    dl = -fx.randrange(0, 48) * TICK
+    x, y = num(c * CW), num((r + 1) * LH)
+    out.append(f'<g class="tw"><text class="ta" x="{x}" y="{y}" style="animation-delay:{num(dl)}s">+</text>'
+               f'<text class="tb" x="{x}" y="{y}" style="animation-delay:{num(dl)}s">*</text></g>')
+    FRAGS[0] += 2
 for k, (x, y) in enumerate(((300, 90), (900, 60), (1150, 140))):
     out.append(f'<g transform="rotate(18 {x} {y})"><text class="shoot s{k}" x="{x}" y="{y}">.  .  : :+*</text></g>')
+    FRAGS[0] += 1
 out.append('</svg>')
 
-
-# eclipse moon pinned top-right (drawn first so the near pines can cover its foot)
+# eclipse moon pinned top-right: glow, dark disc, cracked-tile face, turning ring, dotted halos (as before)
 cx, cy, R0 = 1340, 150, 60
 out.append(f'<svg width="100%" height="100%" viewBox="0 0 {W} {H}" preserveAspectRatio="xMaxYMin meet">')
 out.append(f'<circle cx="{cx}" cy="{cy}" r="200" fill="url(#halo)"/>')
@@ -279,8 +375,8 @@ for k, (rad, n, chars) in enumerate(((R0 + 1, 60, "oO0Oo"),)):
         a = 2 * math.pi * i / n
         ch = chars[i % len(chars)]
         if ch.strip():
-            ring.append(f'<text x="{cx + rad * math.cos(a) - 2.4:.1f}" y="{cy + rad * math.sin(a) + 2.8:.1f}" opacity="{max(0.15, 0.95 - k * 0.15):.2f}">{ch}</text>')
-# moon surface: cracked ASCII tiles (Voronoi cells); cracks are gaps that show the dark disc
+            ring.append(f'<text x="{cx + rad * math.cos(a) - 2.4:.1f}" y="{cy + rad * math.sin(a) + 2.8:.1f}" fill-opacity="{max(0.15, 0.95 - k * 0.15):.2f}">{ch}</text>')
+            FRAGS[0] += 1
 tex = []
 MCW, MLH = 4.2, 5.4
 mr = random.Random(7)
@@ -313,44 +409,51 @@ for j in range(-int(RM / MLH), int(RM / MLH) + 1):
     if line.strip():
         lead = len(line) - len(line.lstrip())
         tex.append(f'<text x="{cx - int(RM / MCW) * MCW + lead * MCW:.1f}" y="{cy + y + 1.6:.1f}">{line.strip()}</text>')
+        FRAGS[0] += 1
 out.append('<g class="mtex">' + "".join(tex) + '</g>')
 out.append('<g class="ring spin">' + "".join(ring) + "</g>")
 for k, rr in enumerate((R0 + 24, R0 + 33, R0 + 44)):
-    out.append(f'<circle class="spin" cx="{cx}" cy="{cy}" r="{rr}" fill="none" stroke="#b4e2ff" stroke-width="1.4" stroke-dasharray="1.2 {4 + k * 3}" stroke-linecap="round" opacity="{0.55 - k * 0.15:.2f}"/>')
+    out.append(f'<circle class="spin" cx="{cx}" cy="{cy}" r="{rr}" fill="none" stroke="#b4e2ff" stroke-width="1.4" stroke-dasharray="1.2 {4 + k * 3}" stroke-linecap="round" stroke-opacity="{0.55 - k * 0.15:.2f}"/>')
 out.append("</svg>")
 
+# the grove, pinned to the foot of the screen
 out.append(f'<svg width="100%" height="100%" viewBox="0 0 {W} {H}" preserveAspectRatio="xMidYMax slice">')
-import re as _re
-def emit(cells, cls, alt=False, gap=20, altn=("b1", "b2")):
-    """Rows grouped by class: the class sits on a <g>, the <text> rows carry none (keeps style names few)."""
-    groups = {}
-    for r, s in sorted(rows_of(cells).items()):
-        c2 = f"{cls} {altn[r % 2]}".strip() if alt else cls
-        y = f"{(r + 1) * LH:.1f}".rstrip("0").rstrip(".")
-        for m in _re.finditer(r"\S(?:.*?\S)?(?= {%d,}|$)" % gap, s):
-            groups.setdefault(c2, []).append(f'<text x="{m.start() * CW:.1f}" y="{y}">{esc(m.group(0))}</text>')
-    for c2, items in groups.items():
-        out.append(f'<g class="{c2}">' + "".join(items) + "</g>")
-for (r, c), ch in list(stars.items())[::3]:
-    out.append(f'<circle cx="{c * CW:.0f}" cy="{r * LH:.0f}" r="{0.9 if ch == "." else 1.4}" fill="#a8c4b4" opacity=".5"/>')
-out.append('<g class="auv">'); emit(au_v, "", True, gap=5, altn=("aw1", "aw2")); out.append('</g>')
-out.append('<g class="aug">'); emit(au_g, "", True, gap=5, altn=("aw2", "aw1")); out.append('</g>')
-# birds: two small ASCII flocks gliding across the sky, wings flapping slowly
+# northern lights: rows of streak letters; each row hops a letter left or right on its own clock,
+# the two curtains breathe brighter and dimmer, and a few letters flash on like sparks
+hop = lambda r: f"r{(r * 7 + r // 3) % 6}"
+out.append('<g class="au2">' + rows_out(close_gaps(au_v, 3), AUV, 30, hop) + '</g>')
+out.append('<g class="au1">' + rows_out(close_gaps(au_g, 3), AUG, 30, hop) + '</g>')
+cells = sorted(set(au_g) | set(au_v))
+fx.shuffle(cells)
+for (r, c) in cells[:12]:
+    out.append(f'<text class="sp" x="{num(c * CW)}" y="{num((r + 1) * LH)}" style="animation-delay:-{num(fx.randrange(0, 40) * TICK)}s">{fx.choice("|!:")}</text>')
+    FRAGS[0] += 1
+# birds: two small ASCII flocks gliding across, one letter-width a tick, wings flapping "v" to "-"
 for k, (y0, n) in enumerate(((330, 4), (250, 3))):
     birds = []
     for i in range(n):
         bx, by = -60 - i * 26 - (i % 2) * 8, y0 + (i % 2) * 12 + i * 4
         birds.append(f'<g transform="translate({bx} {by})"><text class="wu f{i % 2}">v</text><text class="wd f{i % 2}">-</text></g>')
+        FRAGS[0] += 2
     out.append(f'<g class="flock k{k}">' + "".join(birds) + '</g>')
-emit(grid["far"], "far", gap=6)
-out.append('<g class="swm">'); emit(grid["mid"], "mid", True); out.append('</g>')
-pts = []
-for i in range(48):
-    th = 2 * math.pi * i / 48
-    rr = shore(th) * 0.97
-    pts.append(f"{(PC + rr * PRX * math.cos(th)) * CW:.0f},{(PR + 0.5 + rr * PRY * math.sin(th)) * LH:.0f}")
 
-out.append('<g class="swn">'); emit(grid["near"], "near", True); out.append('</g>')
+def split_tops(L):
+    """the forest layer without its swaying treetops, and the treetops by sway phase"""
+    body, tops = {}, {}
+    for rc, ch in grid[L].items():
+        t = TOPS[L].get(rc)
+        if t is None:
+            body[rc] = ch
+        else:
+            tops.setdefault(t % 3, {})[rc] = ch
+    return body, tops
+
+out.append(rows_out(close_gaps(drop_specks(grid["far"], 3), 4), FAR, 30))
+for L, color in (("mid", MID), ("near", NEAR)):
+    body, tops = split_tops(L)
+    out.append(rows_out(body, color, 40))
+    for ph, cells_ in sorted(tops.items()):
+        out.append(f'<g class="t{ph}">' + rows_out(cells_, color, 40) + '</g>')
 # lanterns: warm glow plus a bright mark, low among the near trees
 for i in range(7):
     c = random.choice(list(range(18, 77)) + list(range(COLS - 77, COLS - 18)))
@@ -358,61 +461,33 @@ for i in range(7):
     x, y = c * CW, (r + 1) * LH
     d = -random.uniform(0, 5)
     out.append(f'<circle class="lglow d{i % 3}" cx="{x + 3:.0f}" cy="{y - 3:.0f}" r="26" fill="url(#warm)"/>')
-    out.append(f'<text class="lamp d{i % 3}" x="{x:.0f}" y="{y}">*</text>')
+    out.append(f'<text class="lamp d{i % 3}" x="{x:.0f}" y="{num(y)}">*</text>')
+    FRAGS[0] += 1
 for _ in range(40):
     x, y = random.randint(60, W - 60), random.randint(int(H * 0.4), H - 60)
     d1, d2 = random.uniform(16, 28), random.uniform(4.5, 8)
-    out.append(f'<text class="fly v{_ % 4}" x="{x}" y="{y}">{random.choice(["*", "+", "."])}</text>')
+    ch = random.choice(["*", "+", "."])
+    if _ < 24:
+        out.append(f'<text class="fly v{_ % 4}" x="{x}" y="{y}">{ch}</text>')
+        FRAGS[0] += 1
 out.append("</svg>")
 out.append("</svg>")
-
 svg = "".join(out)
 
-# Two layers: the forest as a still picture (drawn once), and a small moving picture on top holding
-# only what animates. The app redraws a whole animated picture on every tick, so the 30,000 still
-# letters must not be in the moving one.
-import re as _re2
-MOVING = [
-    r'<g class="auv">(?:<g class="aw\d">.*?</g>)*</g>',
-    r'<g class="aug">(?:<g class="aw\d">.*?</g>)*</g>',
-    r'<g class="flock k\d">(?:<g transform="[^"]*">.*?</g>)*</g>',
-    r'<g transform="rotate[^"]*"><text class="shoot[^"]*"[^>]*>.*?</text></g>',
-    r'<circle class="lglow[^"]*"[^>]*/>',
-    r'<text class="lamp[^"]*"[^>]*>.*?</text>',
-    r'<text class="fly[^"]*"[^>]*>.*?</text>',
-    r'<g class="ring spin">.*?</g>',
-    r'<circle class="spin"[^>]*/>',
-]
-head_end = svg.index("</defs>", svg.index("<defs>")) + len("</defs>")
-moving = {"sky": [], "moon": [], "forest": []}
-def section_of(pos):
-    # which nested svg a match sits in, by the last nested opening before it
-    a = svg.rfind('preserveAspectRatio="xMaxYMin meet"', 0, pos)
-    b = svg.rfind('preserveAspectRatio="xMidYMax slice"', 0, pos)
-    c = svg.rfind('<svg width="100%" height="100%" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"', 0, pos)
-    best = max(a, b, c)
-    return "moon" if best == a else "forest" if best == b else "sky"
-spans = []
-for pat in MOVING:
-    for m in _re2.finditer(pat, svg, _re2.S):
-        spans.append((m.start(), m.end()))
-spans.sort()
-still = []
-last = 0
-for a0, b0 in spans:
-    moving[section_of(a0)].append(svg[a0:b0])
-    still.append(svg[last:a0])
-    last = b0
-still.append(svg[last:])
-still_svg = "".join(still).replace("</style>", "*{animation:none!important}\n</style>", 1)
-root_open = svg[:svg.index(">") + 1]
-style_defs = svg[svg.index("<style>"):svg.index("</style>") + 8] + "".join(_re2.findall(r"<defs>.*?</defs>", svg, _re2.S))
-nest = {"sky": "xMidYMid slice", "moon": "xMaxYMin meet", "forest": "xMidYMax slice"}
-moving_svg = root_open + style_defs + "".join(
-    f'<svg width="100%" height="100%" viewBox="0 0 {W} {H}" preserveAspectRatio="{nest[k]}">' + "".join(v) + "</svg>"
-    for k, v in moving.items() if v) + "</svg>"
-sys.stderr.write(f"still length: {len(still_svg)}, moving length: {len(moving_svg)}, moving pieces: {len(spans)}\n")
-sys.stdout.write("// Generated: moonlit ASCII grove (tiered pines in 3 depth layers, eclipse moon, northern lights, lanterns, fireflies).\n")
-sys.stdout.write("// SCENE is the still forest; MOTION holds only what moves, drawn over it.\n")
-sys.stdout.write("export const SCENE = " + json.dumps(still_svg) + "\n")
-sys.stdout.write("export const MOTION = " + json.dumps(moving_svg) + "\n")
+# checks: the shared clock, and the limits that fail with no error
+for m in _re.finditer(r"(-?[\d.]+)s\b", CSS):
+    v = float(m.group(1))
+    assert abs(v / TICK - round(v / TICK)) < 1e-6, f"off the clock: {m.group(0)}"
+for m in _re.finditer(r"animation:\w+ ([\d.]+)s steps\((\d+)\)", CSS):
+    seg = float(m.group(1)) / int(m.group(2))
+    assert abs(seg / TICK - round(seg / TICK)) < 1e-6 or m.group(0).startswith("animation:fly"), f"step off the clock: {m.group(0)}"
+for bad in ("\\", "/*", "*/", "--", "@"):
+    body_text = svg.replace(CSS, "")
+    assert bad not in body_text, f"forbidden text: {bad}"
+assert "@" not in CSS.replace("@keyframes", ""), "stray at-sign"
+spaces = sum(t.count(" ") for t in _re.findall(r">([^<]*)</text>", svg))
+sys.stderr.write(f"length {len(svg)}, spaces in text {spaces}, length + 5 x spaces {len(svg) + 5 * spaces}, text pieces {FRAGS[0]}\n")
+assert len(svg) + 5 * spaces < 126000, "too long for the still-picture rewrite"
+sys.stdout.write("// Generated by tools/gen_scene.py: moonlit ASCII grove (tiered pines in 3 depth layers, eclipse moon,\n")
+sys.stdout.write("// northern lights, birds, lanterns, fireflies). One Svg; every animation steps on a shared 8-a-second clock.\n")
+sys.stdout.write("export const SCENE = " + json.dumps(svg) + "\n")

@@ -1,3 +1,2 @@
-/** The moonlit grove: the still forest (SCENE) and the moving layer drawn over it (MOTION). */
+/** The moonlit grove: one Svg, every animation stepped on a shared 8-a-second clock. */
 export declare const SCENE: string
-export declare const MOTION: string
