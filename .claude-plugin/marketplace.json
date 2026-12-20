@@ -1,0 +1,5 @@
+{
+  "name": "moonlit-grove",
+  "owner": { "name": "Beans-Mckinley" },
+  "plugins": [{ "name": "moonlit-grove", "source": "./" }]
+}
