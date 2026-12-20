@@ -1,4 +1,4 @@
-import type { ElementConstructor, Register, ThemeSetArgs } from 'claude-code'
+import type { Register, ThemeSetArgs } from 'claude-code'
 
 import { makeColors } from './make-colors.js'
 import { SCENE } from './scene.js'
@@ -66,11 +66,9 @@ export const register: Register = on => {
       return next(e)
     }
     const { Svg } = $.ui.resolve(e)
-    const still = <Svg source={SCENE} alt="ASCII pine forest under an eclipse moon, with northern lights, lanterns and fireflies" />
-    // The picture stays still (drawn once); ./shader.ts moves it gently on the GPU. Where shaders
-    // don't play (an older build, Reduce Motion, a weak GPU) the still picture is the whole scene.
-    // The engine finds the file by reading this source: keep the element named Shader and the path a string.
-    const { Shader } = $.ui.resolve(e) as unknown as { Shader?: ElementConstructor<{ module: string }> }
-    return Shader === undefined ? still : <Shader module="./shader.ts">{still}</Shader>
+    // Drawn once as a plain image, as sharp as the app's own text; the scene's CSS moves it.
+    // Every animation steps on one shared clock of 4 ticks a second, so the picture is redrawn
+    // at most 4 times a second (smooth motion redraws the whole forest 60 times and the app freezes it).
+    return <Svg source={SCENE} alt="ASCII pine forest under an eclipse moon, with northern lights, lanterns and fireflies" />
   })
 }
