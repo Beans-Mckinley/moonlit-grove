@@ -201,8 +201,6 @@ text{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;font-size
 .near{fill:url(#near)}
 .b1{animation:breathe 9s ease-in-out infinite alternate}
 .b2{animation:breathe 12s ease-in-out infinite alternate-reverse}
-.pond{fill:#a6d4e3;opacity:.75;animation:ripple 7s ease-in-out infinite alternate}
-.glint{fill:#eef8ff;opacity:.95;font-weight:700;animation:ripple 5s ease-in-out infinite alternate,shine 6s ease-in-out infinite alternate}
 .ring{fill:#b4e2ff;font-size:8px}
 .spin{transform-box:fill-box;transform-origin:50% 50%;animation:spin 240s linear infinite}
 .lamp{fill:#ffc27a;font-size:11px;animation:shine 5s ease-in-out infinite alternate}
@@ -217,6 +215,22 @@ text{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;font-size
 .mtex{fill:url(#mface);font-size:7px;font-weight:700;opacity:.95;animation:mglow 14s ease-in-out infinite alternate}
 @keyframes mglow{from{opacity:.8}to{opacity:1}}
 .aug{fill:url(#auc);opacity:.5;animation:aur 26s ease-in-out infinite alternate}
+.aw1,.aw2,.swn,.swm{transform-box:fill-box;transform-origin:50% 100%}
+.aw1{animation:wig 7s ease-in-out infinite alternate}
+.aw2{animation:wig 9s ease-in-out infinite alternate-reverse}
+@keyframes wig{0%{transform:translateX(-7px) skewX(-3deg)}50%{transform:translateX(4px) skewX(1deg) scaleY(1.04)}100%{transform:translateX(8px) skewX(3deg)}}
+.swn{animation:sway 16s ease-in-out infinite alternate}
+.swm{animation:sway 21s ease-in-out infinite alternate-reverse}
+@keyframes sway{from{transform:skewX(-.3deg)}to{transform:skewX(.3deg)}}
+.flock{fill:#a9c2b8;font-size:10px;opacity:.75;animation:fly linear infinite}
+.k0{animation-duration:52s;animation-delay:-12s}
+.k1{animation-duration:68s;animation-delay:-40s}
+@keyframes fly{0%{transform:translate(0,0)}50%{transform:translate(860px,-26px)}100%{transform:translate(1760px,8px)}}
+.wu{animation:flap 1.3s steps(1) infinite}
+.wd{opacity:0;animation:flap2 1.3s steps(1) infinite}
+.f1{animation-delay:-.6s}
+@keyframes flap{0%{opacity:1}50%{opacity:0}}
+@keyframes flap2{0%{opacity:0}50%{opacity:1}}
 .auv{fill:url(#auc2);opacity:.4;animation:aur 33s ease-in-out infinite alternate-reverse}
 .a2{animation-duration:31s;animation-direction:alternate-reverse}
 .a3{animation-duration:38s}
@@ -307,11 +321,11 @@ out.append("</svg>")
 
 out.append(f'<svg width="100%" height="100%" viewBox="0 0 {W} {H}" preserveAspectRatio="xMidYMax slice">')
 import re as _re
-def emit(cells, cls, alt=False, gap=20):
+def emit(cells, cls, alt=False, gap=20, altn=("b1", "b2")):
     """Rows grouped by class: the class sits on a <g>, the <text> rows carry none (keeps style names few)."""
     groups = {}
     for r, s in sorted(rows_of(cells).items()):
-        c2 = f"{cls} b{1 + r % 2}" if alt else cls
+        c2 = f"{cls} {altn[r % 2]}".strip() if alt else cls
         y = f"{(r + 1) * LH:.1f}".rstrip("0").rstrip(".")
         for m in _re.finditer(r"\S(?:.*?\S)?(?= {%d,}|$)" % gap, s):
             groups.setdefault(c2, []).append(f'<text x="{m.start() * CW:.1f}" y="{y}">{esc(m.group(0))}</text>')
@@ -319,17 +333,24 @@ def emit(cells, cls, alt=False, gap=20):
         out.append(f'<g class="{c2}">' + "".join(items) + "</g>")
 for (r, c), ch in list(stars.items())[::3]:
     out.append(f'<circle cx="{c * CW:.0f}" cy="{r * LH:.0f}" r="{0.9 if ch == "." else 1.4}" fill="#a8c4b4" opacity=".5"/>')
-emit(au_v, "auv", gap=5)
-emit(au_g, "aug", gap=5)
+out.append('<g class="auv">'); emit(au_v, "", True, gap=5, altn=("aw1", "aw2")); out.append('</g>')
+out.append('<g class="aug">'); emit(au_g, "", True, gap=5, altn=("aw2", "aw1")); out.append('</g>')
+# birds: two small ASCII flocks gliding across the sky, wings flapping slowly
+for k, (y0, n) in enumerate(((330, 4), (250, 3))):
+    birds = []
+    for i in range(n):
+        bx, by = -60 - i * 26 - (i % 2) * 8, y0 + (i % 2) * 12 + i * 4
+        birds.append(f'<g transform="translate({bx} {by})"><text class="wu f{i % 2}">v</text><text class="wd f{i % 2}">-</text></g>')
+    out.append(f'<g class="flock k{k}">' + "".join(birds) + '</g>')
 emit(grid["far"], "far", gap=6)
-emit(grid["mid"], "mid", True)
+out.append('<g class="swm">'); emit(grid["mid"], "mid", True); out.append('</g>')
 pts = []
 for i in range(48):
     th = 2 * math.pi * i / 48
     rr = shore(th) * 0.97
     pts.append(f"{(PC + rr * PRX * math.cos(th)) * CW:.0f},{(PR + 0.5 + rr * PRY * math.sin(th)) * LH:.0f}")
 
-emit(grid["near"], "near", True)
+out.append('<g class="swn">'); emit(grid["near"], "near", True); out.append('</g>')
 # lanterns: warm glow plus a bright mark, low among the near trees
 for i in range(7):
     c = random.choice(list(range(18, 77)) + list(range(COLS - 77, COLS - 18)))
